@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ツムツム完全版 - 究極ガチャ＆ホーム実装</title>
+    <!-- Matter.js 物理エンジン -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+    <style>
+        :root {
+            --bg-brown: #5d4037;
+            --bg-gradient: radial-gradient(circle at center, #8d6e63 0%, #3e2723 100%);
+            --gold: #ffd700;
+            --rainbow: linear-gradient(135deg, #ff0000, #ff7f00, #ffff00, #00ff00, #0000ff, #4b0082, #9400d3);
+            --primary-text: #4e342e;
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #121212;
+            font-family: 'Varela Round', 'Rounded Mplus 1c', 'Hiragino Kaku Gothic ProN', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        #app-container {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            height: 100%;
+            max-height: 850px;
+            background: var(--bg-gradient);
+            box-shadow: 0 0 30px rgba(0,0,0,0.9);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border-radius: 12px;
+        }
+
+        /* --- 共通画面スタイル --- */
+        .screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            background: var(--bg-gradient);
+        }
+        .screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.95);
+        }
+
+        /* --- ヘッダーバー --- */
+        .header-bar {
+            height: 60px;
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.25);
+            backdrop-filter: blur(5px);
+            border-bottom: 2px solid rgba(255, 255, 255, 0.1);
+            z-index: 20;
+        }
+
+        .coin-box {
+            background: #fff8e1;
+            border: 3px solid #ffa000;
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-weight: 900;
+            color: #e65100;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.3);
+        }
+
+        .add-coin-btn {
+            background: #4caf50;
+            color: white;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.9rem;
+            cursor: pointer;
+            margin-left: 4px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        /* --- ホーム画面 --- */
+        #home-screen {
+            justify-content: space-between;
+            padding-bottom: 30px;
+            align-items: center;
+            text-align: center;
+        }
+
+        .title-logo {
+            margin-top: 30px;
+            font-size: 2.8rem;
+            font-weight: 900;
+            color: #ffeb3b;
+            text-shadow: -3px -3px 0 #d32f2f, 3px -3px 0 #d32f2f, -3px 3px 0 #d32f2f, 3px 3px 0 #d32f2f, 0 6px 12px rgba(0,0,0,0.6);
+            letter-spacing: 2px;
+            animation: bounce 2s infinite ease-in-out;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .my-tsum-card {
+            background: rgba(255, 255, 255, 0.15);
+            border: 4px solid #ffe082;
+            border-radius: 25px;
+            width: 80%;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-shadow: 0 8px 25px rgba(0,0,0,0.4);
+            position: relative;
+            backdrop-filter: blur(10px);
+        }
+
+        .my-tsum-avatar {
+            width: 110px;
+            height: 110px;
+            border-radius: 50%;
+            background: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 4.5rem;
+            box-shadow: inset 0 -5px 10px rgba(0,0,0,0.2), 0 5px 15px rgba(0,0,0,0.3);
+            margin-bottom: 10px;
+            position: relative;
+        }
+
+        .rarity-badge {
+            position: absolute;
+            top: -10px;
+            right: -10px;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-weight: 900;
+            font-size: 0.9rem;
+            color: white;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.4);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
+
+        .tsum-name {
+            font-size: 1.5rem;
+            font-weight: 900;
+            color: white;
+            margin-bottom: 5px;
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.8);
+        }
+
+        .tsum-skill-desc {
+            font-size: 0.85rem;
+            color: #fff9c4;
+            font-weight: bold;
+        }
+
+        .home-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 80%;
+        }
+
+        .main-btn {
+            background: linear-gradient(180deg, #ff7043 0%, #d84315 100%);
+            color: white;
+            border: 3px solid #fff;
+            padding: 16px 0;
+            border-radius: 35px;
+            font-size: 1.6rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 6px 0 #bf360c, 0 10px 20px rgba(0,0,0,0.4);
+            transition: all 0.1s;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+        }
+        .main-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #bf360c, 0 5px 10px rgba(0,0,0,0.4);
+        }
+
+        .secondary-btn-row {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .sub-btn {
+            flex: 1;
+            background: linear-gradient(180deg, #29b6f6 0%, #0288d1 100%);
+            color: white;
+            border: 3px solid #fff;
+            padding: 12px 0;
+            border-radius: 25px;
+            font-size: 1.1rem;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 5px 0 #01579b, 0 8px 15px rgba(0,0,0,0.3);
+        }
+        .sub-btn.gacha {
+            background: linear-gradient(180deg, #ab47bc 0%, #7b1fa2 100%);
+            box-shadow: 0 5px 0 #4a148c, 0 8px 15px rgba(0,0,0,0.3);
+        }
+
+        /* --- ガチャ画面 --- */
+        #gacha-screen {
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            background: radial-gradient(circle, #4a148c 0%, #1a237e 100%);
+        }
+
+        .gacha-box-container {
+            position: relative;
+            width: 200px;
+            height: 200px;
+            margin-bottom: 40px;
+            cursor: pointer;
+        }
+
+        .gacha-box {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #ffd700, #ff8f00);
+            border-radius: 30px;
+            border: 6px solid #fff;
+            box-shadow: 0 0 30px #ffb300, inset 0 0 15px rgba(255,255,255,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 6rem;
+            position: relative;
+        }
+
+        .gacha-box.shake {
+            animation: gachaShake 0.5s infinite;
+        }
+
+        @keyframes gachaShake {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            20% { transform: translate(-8px, 5px) rotate(-8deg); }
+            40% { transform: translate(8px, -5px) rotate(8deg); }
+            60% { transform: translate(-5px, 3px) rotate(-4deg); }
+            80% { transform: translate(5px, -3px) rotate(4deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+
+        /* ガチャ演出オーバーレイ */
+        #gacha-anim-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.95);
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        #gacha-anim-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .sunburst {
+            position: absolute;
+            width: 600px;
+            height: 600px;
+            background: repeating-conic-gradient(from 0deg, rgba(255,235,59,0.8) 0deg 15deg, transparent 15deg 30deg);
+            border-radius: 50%;
+            animation: rotateSunburst 10s linear infinite;
+            z-index: 1;
+        }
+        @keyframes rotateSunburst { 100% { transform: rotate(360deg); } }
+
+        .result-card {
+            position: relative;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transform: scale(0.1);
+            transition: transform 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .result-card.show {
+            transform: scale(1);
+        }
+
+        /* --- ツム選択画面 --- */
+        #select-screen {
+            padding: 20px 10px;
+        }
+
+        .tsum-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            padding: 10px;
+            overflow-y: auto;
+            max-height: calc(100% - 120px);
+        }
+
+        .grid-item {
+            background: rgba(255, 255, 255, 0.15);
+            border: 3px solid rgba(255,255,255,0.4);
+            border-radius: 20px;
+            padding: 12px 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.2s;
+        }
+        .grid-item.selected {
+            border-color: #ffeb3b;
+            background: rgba(255, 235, 59, 0.25);
+            box-shadow: 0 0 15px #ffeb3b;
+        }
+        .grid-item.locked {
+            filter: grayscale(100%) opacity(0.5);
+        }
+
+        /* --- パズルゲーム画面 --- */
+        #game-screen {
+            background: transparent;
+        }
+
+        #header-panel {
+            position: relative;
+            height: 120px;
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 3px solid rgba(255,255,255,0.2);
+            z-index: 10;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 35px;
+        }
+
+        .score-box {
+            background: white;
+            border-radius: 20px;
+            padding: 2px 15px;
+            font-size: 1.3rem;
+            font-weight: 900;
+            color: #d32f2f;
+            border: 3px solid #ffcc80;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            min-width: 120px;
+            text-align: right;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .time-box {
+            background: #4fc3f7;
+            color: white;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            font-weight: 900;
+            border: 3px solid white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            line-height: 1;
+        }
+
+        .fever-container {
+            height: 20px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 10px;
+            margin: 0 5px;
+            position: relative;
+            border: 2px solid rgba(255,255,255,0.4);
+            overflow: hidden;
+        }
+        #fever-bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #ff9800, #ffeb3b);
+            transition: width 0.1s linear;
+        }
+
+        .fever-text {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-weight: 900;
+            font-size: 0.85rem;
+            color: white;
+            letter-spacing: 2px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.9);
+        }
+
+        #canvas-container {
+            flex: 1;
+            width: 100%;
+            position: relative;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #combo-text {
+            position: absolute;
+            top: 20px; right: 20px;
+            font-size: 2.5rem;
+            font-weight: 900;
+            color: #ffeb3b;
+            text-shadow: -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000;
+            pointer-events: none;
+            opacity: 0;
+            transition: all 0.1s;
+        }
+        #combo-text.show { opacity: 1; transform: scale(1.1); }
+
+        #skill-btn {
+            position: absolute;
+            bottom: 15px; left: 15px;
+            width: 80px; height: 80px;
+            border-radius: 50%;
+            background: #fff;
+            border: 4px solid #ccc;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+            z-index: 15;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        .skill-bg {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%;
+            height: var(--skill-percent, 0%);
+            background: linear-gradient(to top, #00e676, #b9f6ca);
+            transition: height 0.3s;
+        }
+        .skill-icon { z-index: 2; font-size: 3rem; filter: grayscale(100%); transition: all 0.3s; }
+        #skill-btn.ready {
+            border-color: #ffeb3b;
+            pointer-events: auto;
+            cursor: pointer;
+            animation: pulse 1s infinite alternate;
+        }
+        #skill-btn.ready .skill-icon { filter: grayscale(0%); }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 15px #ffeb3b; }
+            100% { transform: scale(1.1); box-shadow: 0 0 30px #ffeb3b; }
+        }
+
+        #shuffle-btn {
+            position: absolute;
+            bottom: 15px; right: 15px;
+            width: 50px; height: 50px;
+            background: white;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            cursor: pointer; z-index: 15;
+            border: 2px solid #ccc;
+        }
+
+        /* カットイン演出 */
+        #cutin {
+            position: absolute;
+            top: 50%; left: 0; width: 100%; height: 140px;
+            background: rgba(156, 39, 176, 0.9);
+            transform: translateY(-50%) scaleY(0);
+            z-index: 30;
+            display: flex; justify-content: center; align-items: center;
+            color: white; font-size: 2.2rem; font-weight: 900;
+            letter-spacing: 4px;
+            text-shadow: 2px 2px 5px rgba(0,0,0,0.8);
+            pointer-events: none;
+            transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        #cutin.active { transform: translateY(-50%) scaleY(1); }
+
+        /* モーダル */
+        .overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.75);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 50; transition: opacity 0.3s;
+        }
+        .overlay.hidden { opacity: 0; pointer-events: none; }
+        .modal {
+            background: #fff9c4; padding: 25px; border-radius: 25px;
+            text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+            width: 85%; max-width: 320px; border: 5px solid #fff;
+        }
+
+        /* レアリティカラー設定 */
+        .rarity-F { background: #9e9e9e; }
+        .rarity-E { background: #8d6e63; }
+        .rarity-D { background: #66bb6a; }
+        .rarity-C { background: #42a5f5; }
+        .rarity-B { background: #ab47bc; }
+        .rarity-A { background: #ffa726; }
+        .rarity-S { background: #ef5350; }
+        .rarity-SS { background: linear-gradient(45deg, #ef5350, #ab47bc); }
+        .rarity-SSS { background: linear-gradient(45deg, #ffd700, #ff8f00); }
+        .rarity-UR { background: linear-gradient(45deg, #00e5ff, #7c4dff); }
+        .rarity-Z { background: var(--rainbow); animation: rainbowGlow 2s infinite linear; }
+
+        @keyframes rainbowGlow {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+
+    <!-- BGMオーディオ -->
+    <audio id="bgm-audio" loop src="http://googleusercontent.com/file_content/1" preload="auto"></audio>
+
+    <!-- ==================== 1. ホーム画面 ==================== -->
+    <div id="home-screen" class="screen">
+        <div class="header-bar" style="width: 100%;">
+            <div class="coin-box">
+                💰 <span id="home-coin-val">10,000</span>
+                <div class="add-coin-btn" onclick="addCoins(5000)">+</div>
+            </div>
+            <div class="sub-btn" style="padding: 4px 12px; font-size: 0.8rem;" onclick="toggleSound()">🔊 ON</div>
+        </div>
+
+        <div class="title-logo">TSUM TSUM<br><span style="font-size: 1.2rem; color: #fff;">PUZZLE & GACHA</span></div>
+
+        <!-- 現在のマイツム表示 -->
+        <div class="my-tsum-card">
+            <div class="rarity-badge rarity-F" id="home-mytsum-rarity">F</div>
+            <div class="my-tsum-avatar" id="home-mytsum-emoji">🐻</div>
+            <div class="tsum-name" id="home-mytsum-name">くまツム</div>
+            <div class="tsum-skill-desc" id="home-mytsum-skill">スキル: 中央のツムを消去</div>
+        </div>
+
+        <div class="home-buttons">
+            <button class="main-btn" onclick="switchScreen('game-screen'); startGame();">PLAY!</button>
+            <div class="secondary-btn-row">
+                <button class="sub-btn" onclick="switchScreen('select-screen')">ツム選択</button>
+                <button class="sub-btn gacha" onclick="switchScreen('gacha-screen')">ガチャ 🎁</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 2. ツム選択画面 ==================== -->
+    <div id="select-screen" class="screen hidden">
+        <div class="header-bar">
+            <button class="sub-btn" style="padding: 4px 12px; font-size:0.9rem;" onclick="switchScreen('home-screen')">← ホーム</button>
+            <div style="color:white; font-weight:bold; font-size:1.1rem;">マイツム選択</div>
+            <div></div>
+        </div>
+        <div class="tsum-grid" id="tsum-grid-container">
+            <!-- JavaScriptで動的生成 -->
+        </div>
+    </div>
+
+    <!-- ==================== 3. ガチャ画面 ==================== -->
+    <div id="gacha-screen" class="screen hidden">
+        <div class="header-bar" style="width: 100%; position: absolute; top:0;">
+            <button class="sub-btn" style="padding: 4px 12px; font-size:0.9rem;" onclick="switchScreen('home-screen')">← ホーム</button>
+            <div class="coin-box">
+                💰 <span id="gacha-coin-val">10,000</span>
+                <div class="add-coin-btn" onclick="addCoins(5000)">+</div>
+            </div>
+        </div>
+
+        <h2 style="color:#fff; text-shadow: 0 2px 4px #000; margin-top:60px;">プレミアムBOXガチャ</h2>
+        <p style="color:#ffe082; font-size:0.9rem; margin-bottom:20px;">最高レアリティ『Z』を目指せ！</p>
+
+        <div class="gacha-box-container" onclick="playGacha()">
+            <div class="gacha-box" id="gacha-box-el">🎁</div>
+        </div>
+
+        <button class="main-btn" style="width:75%; background: linear-gradient(180deg, #e91e63, #c2185b);" onclick="playGacha()">
+            1回引く (3,000 G)
+        </button>
+
+        <!-- ガチャ豪華演出オーバーレイ -->
+        <div id="gacha-anim-overlay">
+            <div class="sunburst"></div>
+            <div class="result-card" id="gacha-result-card">
+                <div class="rarity-badge" id="gacha-res-rarity" style="font-size:1.5rem; padding: 6px 20px; top:-20px;">Z</div>
+                <div class="my-tsum-avatar" id="gacha-res-emoji" style="width:140px; height:140px; font-size:6rem;">🌌</div>
+                <div class="tsum-name" id="gacha-res-name" style="font-size:2rem; margin-top:10px;">神帝ツム</div>
+                <div class="tsum-skill-desc" id="gacha-res-skill" style="font-size:1.1rem; color:#fffeb3;">全画面消去＆ギガボム生成</div>
+                <button class="main-btn" style="margin-top:25px; padding: 10px 40px; font-size:1.2rem;" onclick="closeGachaResult()">GET!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 4. ゲームパズル画面 ==================== -->
+    <div id="game-screen" class="screen hidden">
+        <div id="header-panel">
+            <div class="top-row">
+                <div class="sub-btn" style="width:35px; height:35px; border-radius:50%; font-size:1rem; display:flex; justify-content:center; align-items:center;" onclick="togglePause()">||</div>
+                <div class="score-box"><span style="font-size:0.8rem; color:#888;">SCORE</span><span id="score">0</span></div>
+                <div class="time-box"><span id="time" style="font-size:1.2rem;">60</span><span style="font-size:0.5rem;">sec</span></div>
+            </div>
+
+            <!-- フィーバーゲージ（時間経過減算仕様） -->
+            <div class="fever-container">
+                <div id="fever-bar"></div>
+                <div class="fever-text" id="fever-text">FEVER</div>
+            </div>
+        </div>
+
+        <div id="canvas-container">
+            <canvas id="game-canvas"></canvas>
+            <div id="combo-text">10 Combo!</div>
+        </div>
+
+        <!-- スキルボタン -->
+        <div id="skill-btn" onclick="activateSkill()">
+            <div class="skill-bg" id="skill-bg"></div>
+            <div class="skill-icon" id="skill-btn-emoji">🐻</div>
+        </div>
+
+        <div id="shuffle-btn" onclick="shuffleTsums()">🌀</div>
+        <div id="cutin">スキル発動！</div>
+
+        <!-- ポーズ / リザルト モーダル -->
+        <div id="overlay" class="overlay hidden">
+            <div class="modal">
+                <h1 style="color:#d32f2f; margin-top:0;" id="modal-title">PAUSE</h1>
+                <div id="result-area" style="display:none; margin-bottom:15px;">
+                    <div style="color:#666; font-weight:bold;">SCORE</div>
+                    <div style="font-size: 2.2rem; color: #d32f2f; font-weight: 900;" id="final-score">0</div>
+                    <div style="color:#ffb300; font-weight:bold; margin-top:5px;">GET COIN: +<span id="earned-coin">0</span> G</div>
+                </div>
+                <button class="main-btn" style="width:100%; font-size:1.3rem;" id="modal-opt-btn" onclick="resumeOrRestart()">CONTINUE</button>
+                <button class="sub-btn" style="width:100%; margin-top:10px;" onclick="quitToHome()">ホームに戻る</button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+// --- ツムデータベース（F～Zまでのレアリティ設定） ---
+const TSUM_DATABASE = [
+    { id: 'tsum_f1', name: 'くまツム', rarity: 'F', color: '#FF8A80', emoji: '🐻', skill: '中央消去', skillType: 'center' },
+    { id: 'tsum_f2', name: 'かえるツム', rarity: 'F', color: '#B9F6CA', emoji: '🐸', skill: 'ランダム消去', skillType: 'random' },
+    { id: 'tsum_e1', name: 'ねこツム', rarity: 'E', color: '#FFE57F', emoji: '🐱', skill: '横ライン消去', skillType: 'line' },
+    { id: 'tsum_e2', name: 'いぬツム', rarity: 'E', color: '#D7CCC8', emoji: '🐶', skill: 'ボム生成', skillType: 'bomb' },
+    { id: 'tsum_d1', name: 'きつねツム', rarity: 'D', color: '#FFD180', emoji: '🦊', skill: '中央消去', skillType: 'center' },
+    { id: 'tsum_c1', name: 'ぺんぎんツム', rarity: 'C', color: '#80D8FF', emoji: '🐧', skill: '時間延長', skillType: 'time' },
+    { id: 'tsum_b1', name: 'うさぎツム', rarity: 'B', color: '#FF80AB', emoji: '🐰', skill: 'ランダム消去', skillType: 'random' },
+    { id: 'tsum_a1', name: 'らいおんツム', rarity: 'A', color: '#FFD54F', emoji: '🦁', skill: '強力中央消去', skillType: 'center' },
+    { id: 'tsum_s1', name: 'ユニコーン', rarity: 'S', color: '#EA80FC', emoji: '🦄', skill: '十字ライン消去', skillType: 'cross' },
+    { id: 'tsum_ss1', name: 'ドラゴン', rarity: 'SS', color: '#A7FFEB', emoji: '🐲', skill: 'メガボム生成', skillType: 'bomb' },
+    { id: 'tsum_sss1', name: 'フェニックス', rarity: 'SSS', color: '#FF6E40', emoji: '🦅', skill: '画面大量消去', skillType: 'center' },
+    { id: 'tsum_ur1', name: '覇王ツム', rarity: 'UR', color: '#FFD700', emoji: '👑', skill: '広範囲全消去', skillType: 'center' },
+    { id: 'tsum_z1', name: '神帝ツム', rarity: 'Z', color: '#E040FB', emoji: '🌌', skill: '全画面消去＆ボム大量発生', skillType: 'god' }
+];
+
+// ガチャ排出確率 (合計100%)
+const GACHA_RATES = [
+    { rarity: 'F', rate: 35.0 },
+    { rarity: 'E', rate: 25.0 },
+    { rarity: 'D', rate: 15.0 },
+    { rarity: 'C', rate: 10.0 },
+    { rarity: 'B', rate: 7.0 },
+    { rarity: 'A', rate: 4.0 },
+    { rarity: 'S', rate: 2.3 },
+    { rarity: 'SS', rate: 1.0 },
+    { rarity: 'SSS', rate: 0.5 },
+    { rarity: 'UR', rate: 0.15 },
+    { rarity: 'Z', rate: 0.05 }
+];
+
+// ユーザーデータ
+let userData = {
+    coins: 10000,
+    unlockedTsums: ['tsum_f1'],
+    myTsumId: 'tsum_f1'
+};
+
+// サウンドエンジン
+class SoundEngine {
+    constructor() { this.ctx = null; this.isMuted = false; }
+    init() {
+        if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+        if(this.ctx.state === 'suspended') this.ctx.resume();
+    }
+    playOsc(freq, type, duration, vol) {
+        if (!this.ctx || this.isMuted) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type; osc.frequency.value = freq;
+        gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+        osc.connect(gain); gain.connect(this.ctx.destination);
+        osc.start(); osc.stop(this.ctx.currentTime + duration);
+    }
+    playConnect(chain) { this.playOsc(440 * Math.pow(1.059, Math.min(chain, 20) * 1.5), 'sine', 0.1, 0.05); }
+    playErase() { this.playOsc(880, 'square', 0.1, 0.03); }
+    playBomb() { this.playOsc(80, 'sawtooth', 0.4, 0.1); }
+    playFever() { this.playOsc(523, 'sine', 0.15, 0.05); setTimeout(()=>this.playOsc(659, 'sine', 0.2, 0.05), 100); }
+    playFanfare() {
+        [523, 659, 783, 1046].forEach((f, i) => {
+            setTimeout(() => this.playOsc(f, 'triangle', 0.3, 0.08), i * 120);
+        });
+    }
+}
+const sound = new SoundEngine();
+let isSoundOn = true;
+
+function toggleSound() {
+    isSoundOn = !isSoundOn;
+    sound.isMuted = !isSoundOn;
+    const bgm = document.getElementById('bgm-audio');
+    if (isSoundOn) bgm.play().catch(()=>{}); else bgm.pause();
+}
+
+function addCoins(amount) {
+    userData.coins += amount;
+    updateCoinUI();
+    sound.playFanfare();
+}
+
+function updateCoinUI() {
+    document.getElementById('home-coin-val').innerText = userData.coins.toLocaleString();
+    document.getElementById('gacha-coin-val').innerText = userData.coins.toLocaleString();
+}
+
+function switchScreen(screenId) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+    document.getElementById(screenId).classList.remove('hidden');
+    
+    if (screenId === 'home-screen') updateHomeScreen();
+    if (screenId === 'select-screen') renderTsumGrid();
+}
+
+function updateHomeScreen() {
+    updateCoinUI();
+    const myTsum = TSUM_DATABASE.find(t => t.id === userData.myTsumId) || TSUM_DATABASE[0];
+    document.getElementById('home-mytsum-emoji').innerText = myTsum.emoji;
+    document.getElementById('home-mytsum-name').innerText = myTsum.name;
+    document.getElementById('home-mytsum-skill').innerText = `スキル: ${myTsum.skill}`;
+    
+    const badge = document.getElementById('home-mytsum-rarity');
+    badge.innerText = myTsum.rarity;
+    badge.className = `rarity-badge rarity-${myTsum.rarity}`;
+}
+
+function renderTsumGrid() {
+    const container = document.getElementById('tsum-grid-container');
+    container.innerHTML = '';
+    
+    TSUM_DATABASE.forEach(tsum => {
+        const isUnlocked = userData.unlockedTsums.includes(tsum.id);
+        const isSelected = userData.myTsumId === tsum.id;
+        
+        const item = document.createElement('div');
+        item.className = `grid-item ${isSelected ? 'selected' : ''} ${!isUnlocked ? 'locked' : ''}`;
+        item.onclick = () => {
+            if (isUnlocked) {
+                userData.myTsumId = tsum.id;
+                renderTsumGrid();
+                updateHomeScreen();
+            }
+        };
+        
+        item.innerHTML = `
+            <div class="rarity-badge rarity-${tsum.rarity}">${tsum.rarity}</div>
+            <div style="font-size:3rem;">${isUnlocked ? tsum.emoji : '🔒'}</div>
+            <div style="color:white; font-weight:bold; font-size:0.85rem; margin-top:5px;">${isUnlocked ? tsum.name : '???'}</div>
+        `;
+        container.appendChild(item);
+    });
+}
+
+function playGacha() {
+    if (userData.coins < 3000) {
+        alert("コインが足りません！「＋」ボタンでチャージしてください。");
+        return;
+    }
+    
+    userData.coins -= 3000;
+    updateCoinUI();
+    sound.init();
+
+    // 箱のアニメーション
+    const box = document.getElementById('gacha-box-el');
+    box.classList.add('shake');
+    sound.playOsc(300, 'sawtooth', 0.5, 0.05);
+
+    setTimeout(() => {
+        box.classList.remove('shake');
+        
+        // 抽選計算
+        const rand = Math.random() * 100;
+        let cumulative = 0;
+        let selectedRarity = 'F';
+        for (let r of GACHA_RATES) {
+            cumulative += r.rate;
+            if (rand <= cumulative) {
+                selectedRarity = r.rarity;
+                break;
+            }
+        }
+
+        // レアリティに合うツムを抽出
+        const candidateTsums = TSUM_DATABASE.filter(t => t.rarity === selectedRarity);
+        const wonTsum = candidateTsums[Math.floor(Math.random() * candidateTsums.length)] || TSUM_DATABASE[0];
+
+        // 未開放なら解除
+        if (!userData.unlockedTsums.includes(wonTsum.id)) {
+            userData.unlockedTsums.push(wonTsum.id);
+        }
+
+        // 結果演出の表示
+        showGachaResult(wonTsum);
+    }, 1200);
+}
+
+function showGachaResult(tsum) {
+    const overlay = document.getElementById('gacha-anim-overlay');
+    const card = document.getElementById('gacha-result-card');
+    
+    document.getElementById('gacha-res-rarity').innerText = tsum.rarity;
+    document.getElementById('gacha-res-rarity').className = `rarity-badge rarity-${tsum.rarity}`;
+    document.getElementById('gacha-res-emoji').innerText = tsum.emoji;
+    document.getElementById('gacha-res-name').innerText = tsum.name;
+    document.getElementById('gacha-res-skill').innerText = `スキル: ${tsum.skill}`;
+
+    overlay.classList.add('active');
+    setTimeout(() => card.classList.add('show'), 100);
+    sound.playFanfare();
+}
+
+function closeGachaResult() {
+    const overlay = document.getElementById('gacha-anim-overlay');
+    const card = document.getElementById('gacha-result-card');
+    card.classList.remove('show');
+    overlay.classList.remove('active');
+}
+
+// --- ゲームパズル処理 (Matter.js) ---
+const GAME_TIME = 60;
+const TSUM_RADIUS = 30;
+const MIN_CHAIN = 3;
+const SKILL_MAX = 30;
+const FEVER_MAX = 25; // 必要消去数
+const BOMB_RADIUS = 38;
+
+const Engine = Matter.Engine,
+      Runner = Matter.Runner,
+      Bodies = Matter.Bodies,
+      Composite = Matter.Composite,
+      Vector = Matter.Vector;
+
+let engine, runner, canvas, ctx;
+let logicalWidth = 450, logicalHeight = 730;
+
+let isPlaying = false, isPaused = false;
+let score = 0, timeLeft = GAME_TIME, timerInterval;
+let combo = 0, comboTimer = null;
+
+// フィーバー関連（減算タイマー仕様）
+let feverGauge = 0; // 0 ~ 100
+let isFever = false;
+
+let skillGauge = 0, isSkillAnimating = false;
+let currentChain = [], isDragging = false, currentMousePos = { x: 0, y: 0 };
+let particles = [];
+
+function initPhysics() {
+    canvas = document.getElementById('game-canvas');
+    ctx = canvas.getContext('2d');
+    canvas.width = logicalWidth; canvas.height = logicalHeight;
+
+    engine = Engine.create();
+    engine.gravity.y = 1.6;
+    runner = Runner.create();
+
+    setupInputHandlers();
+    requestAnimationFrame(renderLoop);
+}
+
+function startGame() {
+    sound.init();
+    const bgm = document.getElementById('bgm-audio');
+    bgm.volume = 0.15;
+    if (isSoundOn && bgm.paused) bgm.play().catch(()=>{});
+
+    Runner.stop(runner);
+    
+    score = 0; timeLeft = GAME_TIME;
+    combo = 0; feverGauge = 0; isFever = false;
+    skillGauge = 0; isSkillAnimating = false;
+    particles = []; currentChain = []; isDragging = false;
+    
+    updateGameplayUI();
+    document.getElementById('overlay').classList.add('hidden');
+    document.getElementById('result-area').style.display = 'none';
+
+    Composite.clear(engine.world);
+    Engine.clear(engine);
+
+    // 見えない壁
+    const wallOpt = { isStatic: true, friction: 0, restitution: 0.2 };
+    Composite.add(engine.world, [
+        Bodies.rectangle(logicalWidth/2, logicalHeight+50, logicalWidth*2, 100, wallOpt),
+        Bodies.rectangle(-50, logicalHeight/2, 100, logicalHeight*2, wallOpt),
+        Bodies.rectangle(logicalWidth+50, logicalHeight/2, 100, logicalHeight*2, wallOpt)
+    ]);
+
+    // 初期ツム生成
+    for (let i = 0; i < 65; i++) {
+        createTsum(Math.random()*(logicalWidth-100)+50, -Math.random()*800-100);
+    }
+
+    // マイツムアイコン更新
+    const myTsum = TSUM_DATABASE.find(t => t.id === userData.myTsumId) || TSUM_DATABASE[0];
+    document.getElementById('skill-btn-emoji').innerText = myTsum.emoji;
+
+    Runner.start(runner, engine);
+    isPlaying = true;
+    
+    clearInterval(timerInterval);
+    timerInterval = setInterval(tickGame, 1000);
+}
+
+function tickGame() {
+    if (isSkillAnimating || isPaused) return;
+    
+    timeLeft--;
+    updateGameplayUI();
+
+    if (timeLeft <= 0) endGame();
+}
+
+function endGame() {
+    isPlaying = false;
+    clearInterval(timerInterval);
+    Runner.stop(runner);
+
+    const earnedCoins = Math.floor(score / 100);
+    userData.coins += earnedCoins;
+
+    document.getElementById('overlay').classList.remove('hidden');
+    document.getElementById('modal-title').innerText = "TIME UP!";
+    document.getElementById('result-area').style.display = 'block';
+    document.getElementById('final-score').innerText = score.toLocaleString();
+    document.getElementById('earned-coin').innerText = earnedCoins.toLocaleString();
+    document.getElementById('modal-opt-btn').innerText = "もう一度遊ぶ";
+}
+
+function togglePause() {
+    if (!isPlaying) return;
+    isPaused = !isPaused;
+    if (isPaused) {
+        Runner.stop(runner);
+        document.getElementById('overlay').classList.remove('hidden');
+        document.getElementById('modal-title').innerText = "PAUSE";
+        document.getElementById('modal-opt-btn').innerText = "RESUME";
+    } else {
+        Runner.start(runner, engine);
+        document.getElementById('overlay').classList.add('hidden');
+    }
+}
+
+function resumeOrRestart() {
+    if (timeLeft <= 0) startGame();
+    else togglePause();
+}
+
+function quitToHome() {
+    isPlaying = false;
+    clearInterval(timerInterval);
+    Runner.stop(runner);
+    switchScreen('home-screen');
+}
+
+function createTsum(x, y) {
+    // マイツム + サブツム4種を選出
+    const myTsum = TSUM_DATABASE.find(t => t.id === userData.myTsumId) || TSUM_DATABASE[0];
+    const subTsums = TSUM_DATABASE.filter(t => t.id !== myTsum.id).slice(0, 4);
+    const pool = [myTsum, ...subTsums];
+
+    const tsumDef = pool[Math.floor(Math.random() * pool.length)];
+
+    const tsum = Bodies.circle(x, y, TSUM_RADIUS, {
+        restitution: 0.1, friction: 0.005, density: 0.005,
+        plugin: {
+            id: tsumDef.id,
+            isMyTsum: tsumDef.id === myTsum.id,
+            color: tsumDef.color,
+            emoji: tsumDef.emoji,
+            isBomb: false
+        }
+    });
+    Composite.add(engine.world, tsum);
+    return tsum;
+}
+
+function createBomb(x, y) {
+    const bomb = Bodies.circle(x, y, BOMB_RADIUS, {
+        restitution: 0.2, friction: 0.01, density: 0.01,
+        plugin: { isBomb: true }
+    });
+    Composite.add(engine.world, bomb);
+}
+
+function shuffleTsums() {
+    if (!isPlaying || isSkillAnimating) return;
+    Composite.allBodies(engine.world).filter(b => !b.isStatic).forEach(tsum => {
+        Matter.Body.applyForce(tsum, tsum.position, {
+            x: (Math.random()-0.5)*0.15, y: -0.25
+        });
+    });
+}
+
+function setupInputHandlers() {
+    const getPos = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+            x: (clientX - rect.left) * (canvas.width / rect.width),
+            y: (clientY - rect.top) * (canvas.height / rect.height)
+        };
+    };
+
+    const handleDown = (e) => {
+        if (!isPlaying || isSkillAnimating || isPaused) return;
+        const pos = getPos(e); currentMousePos = pos;
+        const hit = getBodyAtPos(pos);
+        if (hit) {
+            if (hit.plugin.isBomb) explodeBomb(hit);
+            else {
+                isDragging = true; currentChain = [hit];
+                sound.playConnect(1);
+            }
+        }
+    };
+
+    const handleMove = (e) => {
+        if (!isPlaying || !isDragging) return;
+        const pos = getPos(e); currentMousePos = pos;
+        const hit = getBodyAtPos(pos);
+        if (!hit || hit.plugin.isBomb) return;
+
+        if (hit.plugin.id !== currentChain[0].plugin.id) return;
+        if (currentChain.includes(hit)) return;
+
+        const last = currentChain[currentChain.length - 1];
+        if (Vector.magnitude(Vector.sub(hit.position, last.position)) < TSUM_RADIUS * 3.5) {
+            currentChain.push(hit);
+            sound.playConnect(currentChain.length);
+        }
+    };
+
+    const handleUp = () => {
+        if (!isPlaying || !isDragging) return;
+        isDragging = false;
+        if (currentChain.length >= MIN_CHAIN) processErase(currentChain);
+        currentChain = [];
+    };
+
+    canvas.addEventListener('mousedown', handleDown);
+    canvas.addEventListener('mousemove', handleMove);
+    window.addEventListener('mouseup', handleUp);
+    
+    canvas.addEventListener('touchstart', e=>{ e.preventDefault(); handleDown(e); }, {passive:false});
+    canvas.addEventListener('touchmove', e=>{ e.preventDefault(); handleMove(e); }, {passive:false});
+    window.addEventListener('touchend', handleUp);
+}
+
+function getBodyAtPos(pos) {
+    const bodies = Composite.allBodies(engine.world).filter(b => !b.isStatic);
+    for (let b of bodies) {
+        const r = b.plugin.isBomb ? BOMB_RADIUS : TSUM_RADIUS;
+        if (Vector.magnitude(Vector.sub(b.position, pos)) <= r) return b;
+    }
+    return null;
+}
+
+function processErase(tsumsArray, isBombErase = false) {
+    const len = tsumsArray.length;
+    if (len === 0) return;
+
+    sound.playErase();
+    combo++; showCombo(combo);
+    clearTimeout(comboTimer);
+    comboTimer = setTimeout(() => combo = 0, 2000);
+
+    let baseScore = len * 100 + (len - MIN_CHAIN) * (len - MIN_CHAIN) * 50;
+    score += (baseScore + combo * 10) * (isFever ? 3 : 1);
+
+    let myTsumCount = 0;
+    tsumsArray.forEach(t => {
+        if (t.plugin.isMyTsum) myTsumCount++;
+        createParticles(t.position.x, t.position.y, t.plugin.color || '#fff');
+        Composite.remove(engine.world, t);
+    });
+
+    skillGauge = Math.min(SKILL_MAX, skillGauge + myTsumCount);
+
+    // フィーバーゲージ蓄積（非フィーバー時のみ）
+    if (!isFever) {
+        feverGauge = Math.min(100, feverGauge + (len / FEVER_MAX) * 100);
+        if (feverGauge >= 100) enterFever();
+    }
+
+    if (len >= 7 && !isBombErase) createBomb(tsumsArray[len-1].position.x, tsumsArray[len-1].position.y);
+
+    updateGameplayUI();
+
+    for (let i = 0; i < len; i++) {
+        createTsum(logicalWidth/2 + (Math.random()*100-50), -100 - Math.random()*200);
+    }
+}
+
+function enterFever() {
+    isFever = true;
+    timeLeft += 5;
+    sound.playFever();
+    document.getElementById('fever-text').innerText = 'FEVER TIME!!';
+}
+
+function explodeBomb(bomb) {
+    sound.playBomb();
+    createParticles(bomb.position.x, bomb.position.y, '#fff', 20);
+    const pos = bomb.position;
+    Composite.remove(engine.world, bomb);
+
+    const bodies = Composite.allBodies(engine.world).filter(b => !b.isStatic && !b.plugin.isBomb);
+    const toErase = bodies.filter(b => Vector.magnitude(Vector.sub(b.position, pos)) <= logicalWidth * 0.35);
+    if (toErase.length > 0) processErase(toErase, true);
+}
+
+function activateSkill() {
+    if (!isPlaying || skillGauge < SKILL_MAX || isSkillAnimating) return;
+    
+    skillGauge = 0; updateGameplayUI();
+    isSkillAnimating = true;
+    
+    const myTsum = TSUM_DATABASE.find(t => t.id === userData.myTsumId) || TSUM_DATABASE[0];
+    document.getElementById('cutin').innerText = `スキル: ${myTsum.skill}!`;
+    document.getElementById('cutin').classList.add('active');
+
+    setTimeout(() => {
+        document.getElementById('cutin').classList.remove('active');
+        executeSkillEffect(myTsum);
+        isSkillAnimating = false;
+    }, 1000);
+}
+
+function executeSkillEffect(myTsum) {
+    const bodies = Composite.allBodies(engine.world).filter(b => !b.isStatic && !b.plugin.isBomb);
+    let toErase = [];
+
+    if (myTsum.skillType === 'center' || myTsum.skillType === 'god') {
+        const cx = logicalWidth / 2, cy = logicalHeight / 2 + 50;
+        toErase = bodies.filter(b => Vector.magnitude(Vector.sub(b.position, {x:cx,y:cy})) <= logicalWidth * 0.4);
+    } else {
+        toErase = bodies.slice(0, 15);
+    }
+
+    if (myTsum.skillType === 'god') {
+        createBomb(logicalWidth/2 - 50, logicalHeight/2);
+        createBomb(logicalWidth/2 + 50, logicalHeight/2);
+    }
+
+    if (toErase.length > 0) processErase(toErase, true);
+}
+
+function updateGameplayUI() {
+    document.getElementById('score').innerText = score.toLocaleString();
+    document.getElementById('time').innerText = timeLeft;
+
+    const skillBg = document.getElementById('skill-bg');
+    skillBg.style.setProperty('--skill-percent', `${(skillGauge / SKILL_MAX) * 100}%`);
+    
+    const skillBtn = document.getElementById('skill-btn');
+    if (skillGauge >= SKILL_MAX) skillBtn.classList.add('ready');
+    else skillBtn.classList.remove('ready');
+}
+
+function showCombo(c) {
+    if (c < 2) return;
+    const el = document.getElementById('combo-text');
+    el.innerText = `${c} Combo!`;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+}
+
+function createParticles(x, y, color, count=6) {
+    for (let i = 0; i < count; i++) {
+        particles.push({
+            x, y, vx: (Math.random()-0.5)*12, vy: (Math.random()-0.5)*12,
+            life: 1.0, color, size: Math.random()*5+3
+        });
+    }
+}
+
+function renderLoop() {
+    requestAnimationFrame(renderLoop);
+    
+    // フィーバーゲージの時間経過減算処理（10秒間で100 -> 0）
+    if (isFever && isPlaying && !isPaused) {
+        feverGauge -= (100 / (10 * 60)); 
+        if (feverGauge <= 0) {
+            feverGauge = 0;
+            isFever = false;
+            document.getElementById('fever-text').innerText = 'FEVER';
+        }
+    }
+
+    document.getElementById('fever-bar').style.width = `${Math.max(0, feverGauge)}%`;
+
+    ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+
+    if (isFever && Math.floor(Date.now() / 100) % 2 === 0) {
+        ctx.fillStyle = 'rgba(255, 235, 59, 0.15)';
+        ctx.fillRect(0, 0, logicalWidth, logicalHeight);
+    }
+
+    // パーティクル
+    for (let i = particles.length - 1; i >= 0; i--) {
+        let p = particles[i];
+        p.x += p.vx; p.y += p.vy; p.life -= 0.05;
+        if (p.life <= 0) particles.splice(i, 1);
+        else {
+            ctx.globalAlpha = p.life;
+            ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+            ctx.fillStyle = p.color; ctx.fill();
+        }
+    }
+    ctx.globalAlpha = 1.0;
+
+    // ツム・ボム描画
+    const bodies = Composite.allBodies(engine.world);
+    bodies.forEach(body => {
+        if (body.isStatic) return;
+        const x = body.position.x, y = body.position.y;
+        ctx.save();
+        ctx.translate(x, y);
+
+        if (body.plugin.isBomb) {
+            ctx.beginPath(); ctx.arc(0, 0, BOMB_RADIUS, 0, 2*Math.PI);
+            ctx.fillStyle = '#37474f'; ctx.fill();
+            ctx.lineWidth = 3; ctx.strokeStyle = '#ffeb3b'; ctx.stroke();
+            ctx.font = '32px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText('💣', 0, 2);
+        } else {
+            const r = TSUM_RADIUS;
+            const isSelected = currentChain.includes(body);
+
+            const grad = ctx.createRadialGradient(-r*0.2, -r*0.2, r*0.1, 0, 0, r);
+            grad.addColorStop(0, '#fff');
+            grad.addColorStop(0.3, body.plugin.color);
+            grad.addColorStop(1, '#000');
+
+            ctx.globalAlpha = isSelected ? 0.7 : 1.0;
+            ctx.beginPath(); ctx.arc(0, 0, isSelected ? r*1.15 : r, 0, 2*Math.PI);
+            ctx.fillStyle = grad; ctx.fill();
+            ctx.lineWidth = isSelected ? 3 : 1;
+            ctx.strokeStyle = isSelected ? '#fff' : 'rgba(0,0,0,0.4)';
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+
+            ctx.font = `${r*1.0}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.fillText(body.plugin.emoji, 0, 2);
+        }
+        ctx.restore();
+    });
+
+    // チェーン描画
+    if (currentChain.length > 0) {
+        ctx.save();
+        ctx.beginPath(); ctx.lineWidth = 10; ctx.strokeStyle = '#ffeb3b';
+        ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+        ctx.moveTo(currentChain[0].position.x, currentChain[0].position.y);
+        for (let i = 1; i < currentChain.length; i++) ctx.lineTo(currentChain[i].position.x, currentChain[i].position.y);
+        if (isDragging) ctx.lineTo(currentMousePos.x, currentMousePos.y);
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
+window.onload = () => {
+    initPhysics();
+    updateHomeScreen();
+};
+</script>
+</body>
+</html>
